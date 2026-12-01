@@ -15,17 +15,19 @@ import { useTimer } from './useTimer';
 interface GameState {
   phase: GamePhase;
   round: GameRound | null;
-  roundId: number;      // increments every round so the timer restarts
+  roundId: number;
   score: number;
   combo: number;
   maxCombo: number;
   misses: number;
-  bestAtStart: number;  // best score when this run began, used for "NEW RECORD"
+  bestAtStart: number;
+  revived: boolean;     // true once this run has used its extra life
 }
 
 type GameAction =
   | { type: 'start'; round: GameRound; bestScore: number }
-  | { type: 'answer'; choice: string; roundId: number; nextRound: GameRound };
+  | { type: 'answer'; choice: string; roundId: number; nextRound: GameRound }
+  | { type: 'revive'; nextRound: GameRound };
 
 const initialState: GameState = {
   phase: 'menu',
@@ -36,6 +38,7 @@ const initialState: GameState = {
   maxCombo: 0,
   misses: 0,
   bestAtStart: 0,
+  revived: false,
 };
 
 function gameReducer(state: GameState, action: GameAction): GameState {
@@ -50,10 +53,10 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         maxCombo: 0,
         misses: 0,
         bestAtStart: action.bestScore,
+        revived: false,
       };
 
     case 'answer': {
-      // Ignore answers or timeouts for a round that has already ended.
       if (state.phase !== 'playing' || !state.round) return state;
       if (action.roundId !== state.roundId) return state;
 
@@ -70,7 +73,6 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         };
       }
 
-      // Wrong answer or timeout: reset combo (and therefore level), count a miss.
       const misses = state.misses + 1;
       const isOver = misses >= MAX_MISSES;
       return {
@@ -79,6 +81,20 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         misses,
         phase: isOver ? 'game_over' : 'playing',
         round: isOver ? state.round : action.nextRound,
+        roundId: state.roundId + 1,
+      };
+    }
+
+    case 'revive': {
+      // Only from game over, and only once per run.
+      if (state.phase !== 'game_over' || state.revived) return state;
+      return {
+        ...state,
+        phase: 'playing',
+        misses: MAX_MISSES - 1,
+        combo: 0,
+        revived: true,
+        round: action.nextRound,
         roundId: state.roundId + 1,
       };
     }
@@ -92,7 +108,6 @@ export function useGameState() {
   const [highScore, setHighScore, isLoaded] = useLocalStorage<number>(HIGHSCORE_STORAGE_KEY, 0);
   const [state, dispatch] = useReducer(gameReducer, initialState);
 
-  // Always holds the latest state, so answers are checked against the current round.
   const stateRef = useRef(state);
   useLayoutEffect(() => {
     stateRef.current = state;
@@ -113,7 +128,6 @@ export function useGameState() {
     });
   }, []);
 
-  // The timer passes the round it was started for, so a late timeout can't count against a newer round.
   const handleTimeout = useCallback((roundKey: number) => {
     const current = stateRef.current;
     dispatch({
@@ -132,6 +146,11 @@ export function useGameState() {
     });
   }, [highScore]);
 
+  const revive = useCallback(() => {
+    const current = stateRef.current;
+    dispatch({ type: 'revive', nextRound: generateGameRound(0, current.round) });
+  }, []);
+
   const displayTime = useTimer({
     duration: timeLimit,
     resetKey: state.roundId,
@@ -139,7 +158,6 @@ export function useGameState() {
     onTimeUp: handleTimeout,
   });
 
-  // Save the best score once, when the run ends.
   useEffect(() => {
     if (state.phase === 'game_over' && state.score > highScore) {
       setHighScore(state.score);
@@ -153,6 +171,7 @@ export function useGameState() {
     combo: state.combo,
     maxCombo: state.maxCombo,
     misses: state.misses,
+    revived: state.revived,
     level,
     displayTime,
     isTimeUp: state.phase === 'playing' && displayTime <= 0,
@@ -161,5 +180,6 @@ export function useGameState() {
     isNewRecord: state.phase === 'game_over' && state.score > state.bestAtStart,
     startGame,
     handleAnswer,
+    revive,
   };
 }

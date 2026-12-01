@@ -3,16 +3,24 @@
 type WebkitWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
 let context: AudioContext | null = null;
-let muted = false;
+
+let userMuted = false;      // the player's Sound On/Off button
+let platformMuted = false;  // CrazyGames settings.muteAudio (always wins)
+let adMuted = false;        // a CrazyGames video ad is playing
+
 let musicWanted = false;
 let musicTimer: number | null = null;
 let nextNoteTime = 0;
 let noteIndex = 0;
 
 const MUSIC_NOTES = [261.63, 329.63, 392.0, 329.63, 293.66, 349.23, 440.0, 349.23];
-const NOTE_LENGTH = 0.22;     // seconds per note
-const SCHEDULE_AHEAD = 0.15;  // seconds of audio queued ahead of playback
+const NOTE_LENGTH = 0.22;
+const SCHEDULE_AHEAD = 0.15;
 const MUSIC_VOLUME = 0.04;
+
+function isSilenced(): boolean {
+  return userMuted || platformMuted || adMuted;
+}
 
 function getContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -33,7 +41,7 @@ interface ToneOptions {
 }
 
 function playTone(frequency: number, duration: number, options: ToneOptions = {}) {
-  if (muted) return;
+  if (isSilenced()) return;
   const audio = getContext();
   if (!audio) return;
 
@@ -49,7 +57,6 @@ function playTone(frequency: number, duration: number, options: ToneOptions = {}
     oscillator.frequency.exponentialRampToValueAtTime(endFrequency, start + duration);
   }
 
-  // Fade out so tones don't click at the end.
   gain.gain.setValueAtTime(volume, start);
   gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
 
@@ -94,9 +101,8 @@ export function playGameOver() {
 
 function scheduleNotes() {
   const audio = getContext();
-  if (!audio || muted) return;
+  if (!audio || isSilenced()) return;
 
-  // If the tab was in the background, catch up without playing a backlog.
   if (nextNoteTime < audio.currentTime) nextNoteTime = audio.currentTime;
 
   while (nextNoteTime < audio.currentTime + SCHEDULE_AHEAD) {
@@ -125,10 +131,16 @@ function endScheduler() {
   }
 }
 
+/** Starts or stops the music loop to match the current mute state. */
+function updateMusic() {
+  if (musicWanted && !isSilenced()) beginScheduler();
+  else endScheduler();
+}
+
 export function startMusic() {
   musicWanted = true;
   noteIndex = 0;
-  if (!muted) beginScheduler();
+  updateMusic();
 }
 
 export function stopMusic() {
@@ -136,18 +148,27 @@ export function stopMusic() {
   endScheduler();
 }
 
-// ---------- Mute ----------
+// ---------- Mute controls ----------
 
-export function isMuted(): boolean {
-  return muted;
+/** The player's Sound On/Off button. Returns the new muted state. */
+export function toggleMute(): boolean {
+  userMuted = !userMuted;
+  updateMusic();
+  return userMuted;
 }
 
-export function toggleMute(): boolean {
-  muted = !muted;
-  if (muted) {
-    endScheduler();
-  } else if (musicWanted) {
-    beginScheduler();
-  }
-  return muted;
+export function isMuted(): boolean {
+  return userMuted;
+}
+
+/** Called from the CrazyGames settings listener. */
+export function setPlatformMute(muted: boolean) {
+  platformMuted = muted;
+  updateMusic();
+}
+
+/** Called around CrazyGames video ads. */
+export function setAdMute(muted: boolean) {
+  adMuted = muted;
+  updateMusic();
 }

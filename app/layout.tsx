@@ -1,6 +1,7 @@
 ﻿import type { Metadata, Viewport } from 'next';
 import { Bangers, Nunito } from 'next/font/google';
 import { ButtonClickSound } from '@/components/ButtonClickSound';
+import { CrazyGamesSDK } from '@/components/CrazyGamesSDK';
 import './globals.css';
 
 const comic = Bangers({
@@ -34,6 +35,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${comic.variable} ${body.variable}`}>
       <body className="antialiased">
+        <CrazyGamesSDK />
         <ButtonClickSound />
         {children}
       </body>
