@@ -70,7 +70,7 @@ export async function initCrazyGames(onMuteChange: (muted: boolean) => void): Pr
 // ---------- Lifecycle events ----------
 
 // The SDK throttles gameplayStart and gameplayStop. Track the state here so each call
-// is only sent when the state actually changes (for example, no stop before the first start).
+// is only sent when the state actually changes.
 let gameplayActive = false;
 
 export function gameplayStart() {
@@ -105,8 +105,13 @@ export function happyTime() {
  * Audio is muted only once the ad actually starts, not when it is requested.
  */
 export function showAd(type: AdType): Promise<AdResult> {
+  console.log('[ads] showAd called:', type, 'sdk present:', Boolean(sdk()));
+
   const s = sdk();
-  if (!s) return Promise.resolve({ watched: false, reason: 'no-sdk' });
+  if (!s) {
+    console.warn('[ads] no SDK object, skipping request');
+    return Promise.resolve({ watched: false, reason: 'no-sdk' });
+  }
 
   return new Promise((resolve) => {
     let settled = false;
@@ -114,17 +119,26 @@ export function showAd(type: AdType): Promise<AdResult> {
     const finish = (result: AdResult) => {
       if (settled) return;
       settled = true;
+      console.log('[ads] finished:', type, result);
       setAdMute(false);
       resolve(result);
     };
 
     try {
       s.ad.requestAd(type, {
-        adStarted: () => setAdMute(true),
+        adStarted: () => {
+          console.log('[ads] adStarted:', type);
+          setAdMute(true);
+        },
         adFinished: () => finish({ watched: true, reason: null }),
-        adError: (error) => finish({ watched: false, reason: error.code }),
+        adError: (error) => {
+          console.warn('[ads] adError:', type, error);
+          finish({ watched: false, reason: error.code });
+        },
       });
-    } catch {
+      console.log('[ads] requestAd sent:', type);
+    } catch (error) {
+      console.error('[ads] requestAd threw:', type, error);
       finish({ watched: false, reason: 'other' });
     }
   });
