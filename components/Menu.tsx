@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { BackgroundShapes } from './BackgroundShapes';
 import { HowToPlay } from './HowToPlay';
+import { PRIVACY_POLICY_URL } from '@/lib/constants';
 
 interface MenuProps {
   highScore: number;
@@ -48,6 +49,7 @@ export function Menu({ highScore, onPlay }: MenuProps) {
           >
             PLAY!
           </button>
+
           <button
             type="button"
             onClick={() => setShowHowToPlay(true)}
@@ -55,6 +57,15 @@ export function Menu({ highScore, onPlay }: MenuProps) {
           >
             HOW TO PLAY
           </button>
+
+          <a
+            href={PRIVACY_POLICY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="comic-btn font-comic mt-4 block w-full bg-white py-2 text-xl text-[#1a1a2e] hover:bg-gray-50"
+          >
+            PRIVACY POLICY
+          </a>
         </div>
       </div>
 
