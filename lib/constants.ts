@@ -16,3 +16,6 @@ export const MAX_MISSES = 3;             // wrong answers or timeouts that end a
 
 export const TIMEOUT_ANSWER = 'TIMEOUT'; // sentinel passed to handleAnswer on timeout
 export const HIGHSCORE_STORAGE_KEY = 'stroop_highscore';
+
+export const PRIVACY_POLICY_URL =
+  'https://www.termsfeed.com/live/ef570478-8aeb-4055-8f1e-85966039e3ee';
